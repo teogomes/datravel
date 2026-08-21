@@ -6,6 +6,7 @@ import {
   useSpring,
   useInView,
   useMotionValue,
+  useMotionTemplate,
   animate,
   AnimatePresence,
 } from 'framer-motion'
@@ -15,9 +16,9 @@ import Globe from './Globe.jsx'
 import SplitFlap from './SplitFlap.jsx'
 import Cursor from './Cursor.jsx'
 import Scramble from './Scramble.jsx'
+import Logo from './Logo.jsx'
 
 // ---- assets ----
-import logo from './assets/img/da_travel_logo-1.png'
 import heroImg from './assets/img/739.jpg'
 import aboutImg from './assets/img/22171.jpg'
 import crewImg from './assets/img/crew_transportation-270x270.jpg'
@@ -94,6 +95,9 @@ function CountUp({ to, suffix = '' }) {
   )
 }
 
+/* smooth-scroll engine handle — shared so the mobile menu can freeze it */
+const lenisRef = { current: null }
+
 /* ================= NAVBAR ================= */
 function Navbar({ lang, setLang, t }) {
   const [scrolled, setScrolled] = useState(false)
@@ -105,6 +109,17 @@ function Navbar({ lang, setLang, t }) {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  /* freeze the page behind the full-screen menu */
+  useEffect(() => {
+    if (!open) return
+    lenisRef.current?.stop()
+    document.documentElement.classList.add('menu-open')
+    return () => {
+      lenisRef.current?.start()
+      document.documentElement.classList.remove('menu-open')
+    }
+  }, [open])
+
   const links = [
     { id: 'home', label: t.nav.home },
     { id: 'about', label: t.nav.about },
@@ -114,7 +129,10 @@ function Navbar({ lang, setLang, t }) {
   ]
   const go = (id) => {
     setOpen(false)
-    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    // wait a frame so the scroll lock is released before jumping
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    })
   }
 
   return (
@@ -126,7 +144,7 @@ function Navbar({ lang, setLang, t }) {
     >
       <div className="wrap nav-inner">
         <a className="nav-logo" onClick={() => go('home')} href="#home" aria-label="D.A. TRAVEL">
-          <img src={logo} alt="D.A. TRAVEL" />
+          <Logo />
         </a>
         <ul className="nav-links">
           {links.map((l) => (
@@ -203,7 +221,7 @@ function Hero({ t }) {
       <motion.div className="wrap hero-inner" style={{ opacity: fade }} variants={container} initial="hidden" animate="show">
         <motion.div className="kicker light hero-kicker" variants={item}>{t.hero.kicker}</motion.div>
         <motion.h1 className="hero-title" variants={item}>
-          D.A. <span className="thin">Travel</span>
+          DA <span className="thin">Travel</span>
         </motion.h1>
         <motion.p className="hero-sub" variants={item}>{t.hero.subtitle}</motion.p>
         <motion.p className="hero-lead" variants={item}>{t.hero.lead}</motion.p>
@@ -301,6 +319,62 @@ function About({ t }) {
 }
 
 /* ================= SERVICES ================= */
+const svcImgs = [pf2, pf1, pf3, pf6]
+const svcIcons = [
+  // business — briefcase
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18"/></svg>,
+  // crew — ship
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 15l1.5 4.5a1 1 0 0 0 .95.7h13.1a1 1 0 0 0 .95-.7L21 15M5 15V9l7-3 7 3v6M12 3v3M12 15V9"/></svg>,
+  // vip — crown
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 8l4 4 5-7 5 7 4-4-1.5 11H4.5L3 8Z"/></svg>,
+  // hotels — bed
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M3 18v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6M3 14h18M3 18v2M21 18v2M7 10V8a2 2 0 0 1 2-2h2v4"/></svg>,
+]
+
+function ServiceCard({ s, img, icon, i }) {
+  const ref = useRef(null)
+  const mx = useMotionValue(0.5)
+  const my = useMotionValue(0.5)
+  const rotateX = useTransform(my, [0, 1], [7, -7])
+  const rotateY = useTransform(mx, [0, 1], [-7, 7])
+  const sx = useTransform(mx, (v) => `${v * 100}%`)
+  const sy = useTransform(my, (v) => `${v * 100}%`)
+  const spot = useMotionTemplate`radial-gradient(240px circle at ${sx} ${sy}, rgba(214,176,106,0.28), transparent 68%)`
+
+  const onMove = (e) => {
+    const r = ref.current.getBoundingClientRect()
+    mx.set((e.clientX - r.left) / r.width)
+    my.set((e.clientY - r.top) / r.height)
+  }
+  const reset = () => { mx.set(0.5); my.set(0.5) }
+
+  return (
+    <Reveal delay={i * 0.08} y={40}>
+      <motion.article
+        ref={ref}
+        className="svc-card"
+        onMouseMove={onMove}
+        onMouseLeave={reset}
+        style={{ rotateX, rotateY, transformPerspective: 1000 }}
+        whileHover={{ y: -6 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 26 }}
+      >
+        <div className="svc-photo" style={{ backgroundImage: `url(${img})` }} />
+        <motion.div className="svc-spot" style={{ background: spot }} />
+        <div className="svc-body">
+          <div className="svc-top">
+            <span className="svc-icon">{icon}</span>
+            <span className="svc-tag">{s.tag}</span>
+          </div>
+          <h3>{s.title}</h3>
+          <p>{s.text}</p>
+          <span className="svc-more">{s.title.split(' ')[0]} {Ic.arrow}</span>
+        </div>
+      </motion.article>
+    </Reveal>
+  )
+}
+
 function Services({ t }) {
   return (
     <section className="section services" id="services">
@@ -312,13 +386,7 @@ function Services({ t }) {
         </div>
         <div className="svc-grid">
           {t.services.items.map((s, i) => (
-            <Reveal key={s.tag} delay={i * 0.08} y={40}>
-              <motion.article className="svc-card" whileHover={{ y: -8 }} transition={{ type: 'spring', stiffness: 260, damping: 22 }}>
-                <div className="svc-tag">{s.tag}</div>
-                <h3>{s.title}</h3>
-                <p>{s.text}</p>
-              </motion.article>
-            </Reveal>
+            <ServiceCard key={s.tag} s={s} img={svcImgs[i % svcImgs.length]} icon={svcIcons[i % svcIcons.length]} i={i} />
           ))}
         </div>
       </div>
@@ -611,7 +679,7 @@ function Footer({ t }) {
       <div className="wrap">
         <div className="footer-top">
           <div className="footer-brand">
-            <img src={logo} alt="D.A. TRAVEL" />
+            <Logo className="footer-logo" />
             <p>{t.footer.tagline}</p>
             <div className="socials">
               <a href="https://www.facebook.com/DA-Travel-180245528742366/" target="_blank" rel="noreferrer" aria-label="Facebook">{Ic.fb}</a>
@@ -654,10 +722,11 @@ export default function App() {
 
   useEffect(() => {
     const lenis = new Lenis({ duration: 1.1, smoothWheel: true })
+    lenisRef.current = lenis
     let raf
     const loop = (time) => { lenis.raf(time); raf = requestAnimationFrame(loop) }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); lenis.destroy() }
+    return () => { cancelAnimationFrame(raf); lenis.destroy(); lenisRef.current = null }
   }, [])
 
   useEffect(() => {

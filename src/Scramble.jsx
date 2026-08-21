@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useInView } from 'framer-motion'
 
-const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@'
+// letters + digits only — no wide symbols, so scrambled words don't balloon in width
+const GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
 
 /*
   Reveals text by scrambling random glyphs into place, left to right,
@@ -39,8 +40,11 @@ export default function Scramble({ text, as: Tag = 'span', className = '', once 
   }, [inView, text])
 
   return (
-    <Tag ref={ref} className={className}>
-      {display}
+    <Tag ref={ref} className={className} aria-label={text} style={{ position: 'relative', overflow: 'hidden' }}>
+      {/* invisible sizer holds the FINAL text's exact size so the box never reflows */}
+      <span aria-hidden="true" style={{ visibility: 'hidden' }}>{text}</span>
+      {/* the animating glyphs float on top and can't push the layout around */}
+      <span aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>{display}</span>
     </Tag>
   )
 }
